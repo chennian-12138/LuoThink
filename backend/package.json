@@ -1,0 +1,23 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "LuoThink V2.0 Backend API - FastAPI application",
+  "main": "app/main.py",
+  "scripts": {
+    "dev": "python start_server.py",
+    "start": "python start_server.py",
+    "test": "python -m pytest test_api.py -v",
+    "lint": "python -m flake8 app/ --max-line-length=88 --extend-ignore=E203,W503",
+    "clean": "find . -type f -name \"*.pyc\" -delete && find . -type d -name \"__pycache__\" -delete"
+  },
+  "keywords": [
+    "fastapi",
+    "python",
+    "api",
+    "literature",
+    "openalex"
+  ],
+  "author": "Your Name",
+  "license": "MIT",
+  "python": ">=3.8"
+}

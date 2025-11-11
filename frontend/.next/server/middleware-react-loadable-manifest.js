@@ -1,0 +1,1 @@
+self.__REACT_LOADABLE_MANIFEST="{\"app/literatureMap/page.tsx -> @/components/literature_map/NetworkVisualizationOptimized\":{\"id\":\"app/literatureMap/page.tsx -> @/components/literature_map/NetworkVisualizationOptimized\",\"files\":[\"static/chunks/_app-pages-browser_components_literature_map_NetworkVisualizationOptimized_tsx.js\"]}}"

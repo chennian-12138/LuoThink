@@ -1,0 +1,1139 @@
+================================================================================
+BACKEND CODE COLLECTION
+================================================================================
+
+
+================================================================================
+FILE: app/__init__.py
+================================================================================
+
+"""LuoThink2.0 Backend - Literature Search API"""
+
+__version__ = "1.0.0"
+__author__ = "chennian-12138"
+
+
+================================================================================
+FILE: app/api/v1/api.py
+================================================================================
+
+"""API v1 routes."""
+
+from fastapi import APIRouter
+
+from app.modules.literature import router as literature_router
+
+# Create API v1 router
+api_router = APIRouter(prefix="/v1")
+
+# Include module routers
+api_router.include_router(literature_router)
+
+# Health check endpoint
+@api_router.get("/health")
+async def health_check():
+    """Health check endpoint."""
+    return {
+        "status": "healthy",
+        "version": "1.0.0",
+        "timestamp": "2024-01-01T00:00:00Z"  # Will be updated with actual timestamp
+    }
+
+
+================================================================================
+FILE: app/core/__init__.py
+================================================================================
+
+"""Core application modules."""
+
+from .config import settings
+
+__all__ = ["settings"]
+
+
+================================================================================
+FILE: app/core/config.py
+================================================================================
+
+"""Application configuration settings."""
+
+from typing import List, Optional
+from pydantic_settings import BaseSettings
+from pydantic import validator
+import os
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv()
+
+
+class Settings(BaseSettings):
+    """Application settings."""
+    
+    # Application
+    app_name: str = "LuoThink2.0 Backend"
+    app_version: str = "1.0.0"
+    debug: bool = True
+    host: str = "0.0.0.0"
+    port: int = 8000
+    
+    # CORS
+    cors_origins: List[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    
+    # OpenAlex API
+    openalex_api_base_url: str = "https://api.openalex.org"
+    openalex_api_key: Optional[str] = None
+    openalex_request_timeout: int = 30
+    
+    # Cache (Redis)
+    redis_url: Optional[str] = None
+    cache_ttl: int = 3600
+    
+    # Logging
+    log_level: str = "INFO"
+    
+    @validator("cors_origins", pre=True)
+    def parse_cors_origins(cls, v):
+        """Parse CORS origins from comma-separated string."""
+        if isinstance(v, str):
+            return [origin.strip() for origin in v.split(",")]
+        return v
+    
+    @validator("log_level")
+    def validate_log_level(cls, v):
+        """Validate log level."""
+        valid_levels = ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+        if v.upper() not in valid_levels:
+            raise ValueError(f"Invalid log level: {v}")
+        return v.upper()
+    
+    class Config:
+        """Pydantic configuration."""
+        env_file = ".env"
+        env_file_encoding = "utf-8"
+        case_sensitive = False
+
+
+# Create settings instance
+settings = Settings()
+
+
+================================================================================
+FILE: app/main.py
+================================================================================
+
+"""Main FastAPI application."""
+
+import logging
+from contextlib import asynccontextmanager
+from datetime import datetime
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.core.config import settings
+from app.api.v1.api import api_router
+from app.modules.literature.schemas import HealthResponse, ErrorResponse
+
+# Configure logging
+logging.basicConfig(
+    level=getattr(logging, settings.log_level),
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan manager."""
+    # Startup
+    logger.info(f"Starting {settings.app_name} v{settings.app_version}")
+    logger.info(f"Debug mode: {settings.debug}")
+    logger.info(f"CORS origins: {settings.cors_origins}")
+    
+    yield
+    
+    # Shutdown
+    logger.info(f"Shutting down {settings.app_name}")
+
+
+# Create FastAPI application
+app = FastAPI(
+    title=settings.app_name,
+    version=settings.app_version,
+    description="LuoThink2.0 Backend API - Literature Search and Management",
+    docs_url="/docs" if settings.debug else None,
+    redoc_url="/redoc" if settings.debug else None,
+    lifespan=lifespan,
+)
+
+
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["*"],
+)
+
+
+# Exception handlers
+@app.exception_handler(ValueError)
+async def value_error_handler(request: Request, exc: ValueError):
+    """Handle ValueError exceptions."""
+    return JSONResponse(
+        status_code=400,
+        content=ErrorResponse(error=str(exc)).dict()
+    )
+
+
+@app.exception_handler(Exception)
+async def general_exception_handler(request: Request, exc: Exception):
+    """Handle general exceptions."""
+    logger.error(f"Unhandled exception: {exc}", exc_info=True)
+    return JSONResponse(
+        status_code=500,
+        content=ErrorResponse(
+            error="Internal server error",
+            details={"type": type(exc).__name__, "message": str(exc)}
+        ).dict()
+    )
+
+
+# Root endpoint
+@app.get("/", response_model=HealthResponse)
+async def root():
+    """Root endpoint with service information."""
+    return HealthResponse(
+        status="running",
+        version=settings.app_version,
+        timestamp=datetime.utcnow()
+    )
+
+
+# Health check endpoint
+@app.get("/health", response_model=HealthResponse)
+async def health_check():
+    """Health check endpoint."""
+    return HealthResponse(
+        status="healthy",
+        version=settings.app_version,
+        timestamp=datetime.utcnow()
+    )
+
+
+# Include API routers
+app.include_router(api_router, prefix="/api")
+
+
+if __name__ == "__main__":
+    import uvicorn
+    
+    uvicorn.run(
+        "app.main:app",
+        host=settings.host,
+        port=settings.port,
+        reload=settings.debug,
+        log_level=settings.log_level.lower(),
+    )
+
+
+================================================================================
+FILE: app/modules/literature/__init__.py
+================================================================================
+
+"""Literature module."""
+
+from .router import router
+from .schemas import (
+    LiteraturePaper,
+    LiteratureSearchResponse,
+    LiteratureSearchQuery,
+    LiteratureDetailResponse,
+    Author,
+    Journal,
+)
+from .service import literature_service
+
+__all__ = [
+    "router",
+    "LiteraturePaper",
+    "LiteratureSearchResponse", 
+    "LiteratureSearchQuery",
+    "LiteratureDetailResponse",
+    "Author",
+    "Journal",
+    "literature_service",
+]
+
+
+================================================================================
+FILE: app/modules/literature/router.py
+================================================================================
+
+"""Literature API routes."""
+
+from typing import Optional, List
+from fastapi import APIRouter, Depends, HTTPException, Query, Path
+from fastapi.responses import JSONResponse
+import logging
+
+from .schemas import (
+    LiteratureSearchResponse,
+    LiteratureSearchQuery,
+    LiteratureDetailResponse,
+    ErrorResponse,
+    LiteraturePaper,
+)
+from .service import literature_service
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/literature", tags=["literature"])
+
+
+@router.get(
+    "/search",
+    response_model=LiteratureSearchResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "Bad request"},
+        500: {"model": ErrorResponse, "description": "Internal server error"},
+    }
+)
+async def search_literature(
+    q: str = Query(..., description="Search query", min_length=1, max_length=500),
+    page: int = Query(1, ge=1, description="Page number"),
+    per_page: int = Query(10, ge=1, le=100, description="Results per page"),
+    sort: str = Query("relevance", description="Sort by: relevance, publication_date, citation_count"),
+    order: str = Query("desc", description="Sort order: asc, desc"),
+    year_from: Optional[int] = Query(None, ge=1900, description="Start year"),
+    year_to: Optional[int] = Query(None, le=2030, description="End year"),
+    open_access: Optional[bool] = Query(None, description="Filter by open access"),
+) -> LiteratureSearchResponse:
+    """
+    Search for literature papers using OpenAlex API.
+    
+    Args:
+        q: Search query string
+        page: Page number (1-based)
+        per_page: Number of results per page
+        sort: Sort field
+        order: Sort order (asc/desc)
+        year_from: Filter by publication year (from)
+        year_to: Filter by publication year (to)
+        open_access: Filter by open access status
+        
+    Returns:
+        Literature search results with pagination
+        
+    Raises:
+        HTTPException: If search fails
+    """
+    try:
+        # Build search query
+        search_query = LiteratureSearchQuery(
+            q=q,
+            page=page,
+            per_page=per_page,
+            sort=sort,
+            order=order,
+            year_from=year_from,
+            year_to=year_to,
+            open_access=open_access,
+        )
+        
+        # Perform search
+        results = await literature_service.search_literature(search_query)
+        
+        logger.info(f"Literature search completed: query='{q}', page={page}, per_page={per_page}")
+        return results
+        
+    except ValueError as e:
+        logger.error(f"Invalid search parameters: {e}")
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error searching literature: {e}")
+        raise HTTPException(status_code=500, detail="Failed to search literature papers")
+
+
+@router.get(
+    "/{paper_id}",
+    response_model=LiteratureDetailResponse,
+    responses={
+        404: {"model": ErrorResponse, "description": "Paper not found"},
+        500: {"model": ErrorResponse, "description": "Internal server error"},
+    }
+)
+async def get_paper_details(
+    paper_id: str = Path(..., description="OpenAlex paper ID", example="W1234567890")
+) -> LiteratureDetailResponse:
+    """
+    Get detailed information about a specific paper.
+    
+    Args:
+        paper_id: OpenAlex paper ID
+        
+    Returns:
+        Detailed paper information including related papers
+        
+    Raises:
+        HTTPException: If paper not found or request fails
+    """
+    try:
+        # Get paper details
+        paper_details = await literature_service.get_paper_details(paper_id)
+        
+        if not paper_details:
+            raise HTTPException(status_code=404, detail=f"Paper not found: {paper_id}")
+        
+        logger.info(f"Paper details retrieved: {paper_id}")
+        return paper_details
+        
+    except ValueError as e:
+        logger.error(f"Paper not found: {paper_id} - {e}")
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error getting paper details for {paper_id}: {e}")
+        raise HTTPException(status_code=500, detail="Failed to get paper details")
+
+
+@router.get(
+    "/{paper_id}/related",
+    response_model=List[LiteraturePaper],
+    responses={
+        404: {"model": ErrorResponse, "description": "Paper not found"},
+        500: {"model": ErrorResponse, "description": "Internal server error"},
+    }
+)
+async def get_related_papers(
+    paper_id: str = Path(..., description="OpenAlex paper ID", example="W1234567890"),
+    limit: int = Query(5, ge=1, le=20, description="Maximum number of related papers")
+) -> List[LiteraturePaper]:
+    """
+    Get papers related to a specific paper.
+    
+    Args:
+        paper_id: OpenAlex paper ID
+        limit: Maximum number of related papers to return
+        
+    Returns:
+        List of related papers
+        
+    Raises:
+        HTTPException: If request fails
+    """
+    try:
+        # Get related papers
+        related_papers = await literature_service.openalex_service.get_related_papers(paper_id, limit)
+        
+        logger.info(f"Related papers retrieved for: {paper_id}, count: {len(related_papers)}")
+        return related_papers
+        
+    except Exception as e:
+        logger.error(f"Error getting related papers for {paper_id}: {e}")
+        raise HTTPException(status_code=500, detail="Failed to get related papers")
+
+
+@router.post(
+    "/batch",
+    response_model=List[LiteraturePaper],
+    responses={
+        400: {"model": ErrorResponse, "description": "Bad request"},
+        500: {"model": ErrorResponse, "description": "Internal server error"},
+    }
+)
+async def get_papers_batch(
+    paper_ids: List[str] = Query(..., description="List of paper IDs", min_items=1, max_items=50)
+) -> List[LiteraturePaper]:
+    """
+    Get multiple papers by their IDs in a single request.
+    
+    Args:
+        paper_ids: List of OpenAlex paper IDs
+        
+    Returns:
+        List of papers (missing papers will be filtered out)
+        
+    Raises:
+        HTTPException: If request fails
+    """
+    try:
+        papers = []
+        
+        # Get papers in parallel for better performance
+        async with literature_service.openalex_service as service:
+            tasks = [service.get_paper_by_id(paper_id) for paper_id in paper_ids]
+            results = await asyncio.gather(*tasks, return_exceptions=True)
+            
+            for result in results:
+                if isinstance(result, Exception):
+                    logger.warning(f"Failed to get paper: {result}")
+                    continue
+                if result:
+                    papers.append(result)
+        
+        logger.info(f"Batch papers retrieved: {len(papers)} out of {len(paper_ids)} requested")
+        return papers
+        
+    except Exception as e:
+        logger.error(f"Error getting papers batch: {e}")
+        raise HTTPException(status_code=500, detail="Failed to get papers batch")
+
+
+# Import asyncio for batch operations
+import asyncio
+
+
+================================================================================
+FILE: app/modules/literature/schemas.py
+================================================================================
+
+"""Literature module Pydantic schemas."""
+
+from typing import List, Optional, Dict, Any
+from pydantic import BaseModel, Field, HttpUrl
+from datetime import datetime
+
+
+class Author(BaseModel):
+    """Author information."""
+    name: str = Field(..., description="Author name")
+    orcid: Optional[str] = Field(None, description="ORCID identifier")
+
+
+class Journal(BaseModel):
+    """Journal information."""
+    name: str = Field(..., description="Journal name")
+    issn: Optional[str] = Field(None, description="ISSN identifier")
+
+
+class LiteraturePaper(BaseModel):
+    """Literature paper data model."""
+    id: str = Field(..., description="OpenAlex paper ID")
+    title: str = Field(..., description="Paper title")
+    authors: List[Author] = Field(default_factory=list, description="List of authors")
+    publication_year: int = Field(..., description="Publication year")
+    journal: Optional[Journal] = Field(None, description="Journal information")
+    abstract: Optional[str] = Field(None, description="Paper abstract")
+    doi: Optional[str] = Field(None, description="DOI identifier")
+    url: HttpUrl = Field(..., description="Paper URL")
+    citation_count: int = Field(default=0, description="Number of citations")
+    open_access: bool = Field(default=False, description="Is open access")
+    topics: List[str] = Field(default_factory=list, description="Research topics")
+    created_date: Optional[datetime] = Field(None, description="Creation date")
+    updated_date: Optional[datetime] = Field(None, description="Last update date")
+    
+    class Config:
+        """Pydantic configuration."""
+        json_encoders = {
+            datetime: lambda v: v.isoformat() if v else None
+        }
+
+
+class LiteratureSearchResponse(BaseModel):
+    """Literature search response."""
+    papers: List[LiteraturePaper] = Field(..., description="List of papers")
+    total_count: int = Field(..., description="Total number of results")
+    page: int = Field(..., description="Current page number")
+    per_page: int = Field(..., description="Results per page")
+    has_next: bool = Field(..., description="Has next page")
+    has_prev: bool = Field(..., description="Has previous page")
+
+
+class LiteratureSearchQuery(BaseModel):
+    """Literature search query parameters."""
+    q: str = Field(..., description="Search query", min_length=1, max_length=500)
+    page: int = Field(1, ge=1, description="Page number")
+    per_page: int = Field(10, ge=1, le=100, description="Results per page")
+    sort: str = Field("relevance", description="Sort by: relevance, publication_date, citation_count")
+    order: str = Field("desc", description="Sort order: asc, desc")
+    year_from: Optional[int] = Field(None, ge=1900, description="Start year")
+    year_to: Optional[int] = Field(None, le=2030, description="End year")
+    open_access: Optional[bool] = Field(None, description="Filter by open access")
+
+
+class LiteratureDetailResponse(BaseModel):
+    """Literature detail response."""
+    paper: LiteraturePaper = Field(..., description="Paper details")
+    related_papers: List[LiteraturePaper] = Field(default_factory=list, description="Related papers")
+    citations: List[LiteraturePaper] = Field(default_factory=list, description="Citing papers")
+
+
+class ErrorResponse(BaseModel):
+    """Error response model."""
+    error: str = Field(..., description="Error message")
+    details: Optional[Dict[str, Any]] = Field(None, description="Error details")
+    timestamp: datetime = Field(default_factory=datetime.utcnow, description="Error timestamp")
+
+
+class HealthResponse(BaseModel):
+    """Health check response."""
+    status: str = Field(..., description="Service status")
+    version: str = Field(..., description="API version")
+    timestamp: datetime = Field(default_factory=datetime.utcnow, description="Current timestamp")
+
+
+================================================================================
+FILE: app/modules/literature/service.py
+================================================================================
+
+"""Literature service for OpenAlex API integration."""
+
+import httpx
+import asyncio
+from typing import List, Optional, Dict, Any
+from urllib.parse import urlencode, quote
+import logging
+from datetime import datetime
+
+from app.core.config import settings
+from .schemas import (
+    LiteraturePaper,
+    LiteratureSearchResponse,
+    LiteratureSearchQuery,
+    Author,
+    Journal,
+    LiteratureDetailResponse,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class OpenAlexService:
+    """Service for interacting with OpenAlex API."""
+    
+    def __init__(self):
+        """Initialize the service."""
+        self.base_url = settings.openalex_api_base_url
+        self.timeout = settings.openalex_request_timeout
+        self.session: Optional[httpx.AsyncClient] = None
+    
+    async def __aenter__(self):
+        """Async context manager entry."""
+        self.session = httpx.AsyncClient(
+            timeout=httpx.Timeout(self.timeout),
+            headers={
+                "User-Agent": "LuoThink2.0/1.0.0 (Research Project; Contact: chennian-12138@users.noreply.github.com)",
+                "Accept": "application/json",
+                "Content-Type": "application/json"
+            }
+        )
+        return self
+    
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        """Async context manager exit."""
+        if self.session:
+            await self.session.aclose()
+    
+    async def search_papers(self, query: LiteratureSearchQuery) -> LiteratureSearchResponse:
+        """
+        Search for papers using OpenAlex API.
+        
+        Args:
+            query: Search query parameters
+            
+        Returns:
+            Literature search response
+        """
+        try:
+            # Build search parameters
+            params = self._build_search_params(query)
+            
+            # Make API request
+            url = f"{self.base_url}/works"
+            response = await self.session.get(url, params=params)
+            response.raise_for_status()
+            
+            data = response.json()
+            
+            # Transform OpenAlex data to our schema
+            papers = []
+            for work in data.get("results", []):
+                paper = self._transform_work_to_paper(work)
+                if paper:
+                    papers.append(paper)
+            
+            # Calculate pagination info
+            total_count = data.get("meta", {}).get("count", 0)
+            has_next = len(papers) == query.per_page
+            has_prev = query.page > 1
+            
+            return LiteratureSearchResponse(
+                papers=papers,
+                total_count=total_count,
+                page=query.page,
+                per_page=query.per_page,
+                has_next=has_next,
+                has_prev=has_prev
+            )
+            
+        except httpx.HTTPStatusError as e:
+            logger.error(f"HTTP status error searching papers: {e}")
+            logger.error(f"Response status: {e.response.status_code}")
+            logger.error(f"Response headers: {dict(e.response.headers)}")
+            try:
+                error_detail = e.response.json()
+                logger.error(f"Response body: {error_detail}")
+            except:
+                logger.error(f"Response text: {e.response.text}")
+            raise Exception(f"OpenAlex API error ({e.response.status_code}): {str(e)}")
+        except httpx.HTTPError as e:
+            logger.error(f"HTTP error searching papers: {e}")
+            raise Exception(f"Failed to search papers: {str(e)}")
+        except Exception as e:
+            logger.error(f"Error searching papers: {e}")
+            raise Exception(f"Failed to search papers: {str(e)}")
+    
+    async def get_paper_by_id(self, paper_id: str) -> Optional[LiteraturePaper]:
+        """
+        Get paper details by ID.
+        
+        Args:
+            paper_id: OpenAlex paper ID
+            
+        Returns:
+            Paper details or None if not found
+        """
+        try:
+            # Clean up the ID (remove URL prefix if present)
+            clean_id = paper_id.replace("https://openalex.org/", "")
+            
+            url = f"{self.base_url}/works/{clean_id}"
+            response = await self.session.get(url)
+            
+            if response.status_code == 404:
+                return None
+                
+            response.raise_for_status()
+            data = response.json()
+            
+            return self._transform_work_to_paper(data)
+            
+        except httpx.HTTPError as e:
+            logger.error(f"HTTP error getting paper {paper_id}: {e}")
+            raise Exception(f"Failed to get paper: {str(e)}")
+        except Exception as e:
+            logger.error(f"Error getting paper {paper_id}: {e}")
+            raise Exception(f"Failed to get paper: {str(e)}")
+    
+    async def get_related_papers(self, paper_id: str, limit: int = 5) -> List[LiteraturePaper]:
+        """
+        Get related papers for a given paper.
+        
+        Args:
+            paper_id: OpenAlex paper ID
+            limit: Maximum number of related papers
+            
+        Returns:
+            List of related papers
+        """
+        try:
+            clean_id = paper_id.replace("https://openalex.org/", "")
+            
+            # Get the paper first to extract concepts/topics
+            paper = await self.get_paper_by_id(clean_id)
+            if not paper:
+                return []
+            
+            # Search for papers with similar topics
+            # This is a simplified approach - in reality, you might want to use
+            # OpenAlex's concept-based search or citation network
+            if paper.topics:
+                topic_query = " OR ".join(paper.topics[:3])  # Use top 3 topics
+                search_query = LiteratureSearchQuery(
+                    q=topic_query,
+                    page=1,
+                    per_page=limit,
+                    year_from=paper.publication_year - 2,
+                    year_to=paper.publication_year + 2
+                )
+                
+                response = await self.search_papers(search_query)
+                # Filter out the original paper
+                related_papers = [p for p in response.papers if p.id != paper_id]
+                return related_papers[:limit]
+            
+            return []
+            
+        except Exception as e:
+            logger.error(f"Error getting related papers for {paper_id}: {e}")
+            return []
+    
+    def _build_search_params(self, query: LiteratureSearchQuery) -> Dict[str, Any]:
+        """Build search parameters for OpenAlex API."""
+        # Start with basic search parameters
+        params = {
+            "search": query.q,
+            "page": query.page,
+            "per_page": query.per_page
+        }
+        
+        # Only add sort if it's not the default 'relevance' to avoid API issues
+        if query.sort != "relevance":
+            # Map our sort fields to OpenAlex supported fields
+            sort_field_map = {
+                "publication_date": "publication_date",
+                "citation_count": "cited_by_count"
+            }
+            openalex_sort = sort_field_map.get(query.sort)
+            if openalex_sort:
+                params["sort"] = f"{openalex_sort}:{query.order}"
+        
+        # Add filters
+        if query.year_from:
+            params["filter"] = f"publication_year:>{query.year_from}"
+        if query.year_to:
+            if "filter" in params:
+                params["filter"] += f",publication_year:<{query.year_to}"
+            else:
+                params["filter"] = f"publication_year:<{query.year_to}"
+        if query.open_access is not None:
+            filter_val = "open_access:true" if query.open_access else "open_access:false"
+            if "filter" in params:
+                params["filter"] += f",{filter_val}"
+            else:
+                params["filter"] = filter_val
+        
+        return params
+    
+    def _transform_work_to_paper(self, work: Dict[str, Any]) -> Optional[LiteraturePaper]:
+        """Transform OpenAlex work data to our LiteraturePaper schema."""
+        try:
+            # Extract basic information
+            paper_id = work.get("id", "")
+            title = work.get("title", "Untitled")
+            
+            # Extract authors
+            authors = []
+            for author_data in work.get("authorships", []):
+                author_name = author_data.get("author", {}).get("display_name", "")
+                orcid = author_data.get("author", {}).get("orcid")
+                if author_name:
+                    authors.append(Author(name=author_name, orcid=orcid))
+            
+            # Extract publication year
+            publication_year = work.get("publication_year", datetime.now().year)
+            
+            # Extract journal information
+            journal = None
+            host_venue = work.get("host_venue", {})
+            if host_venue:
+                journal_name = host_venue.get("display_name", "")
+                issn = host_venue.get("issn", [None])[0] if host_venue.get("issn") else None
+                if journal_name:
+                    journal = Journal(name=journal_name, issn=issn)
+            
+            # Extract abstract
+            abstract = work.get("abstract", "")
+            
+            # Extract DOI
+            doi = work.get("doi", "")
+            
+            # Extract URL
+            url = work.get("doi_url", "") or work.get("id", "")
+            
+            # Extract citation count
+            citation_count = work.get("cited_by_count", 0)
+            
+            # Check if open access
+            open_access = work.get("open_access", {}).get("is_oa", False)
+            
+            # Extract topics
+            topics = []
+            for concept in work.get("concepts", []):
+                topic = concept.get("display_name", "")
+                if topic:
+                    topics.append(topic)
+            
+            # Extract dates - handle date strings properly
+            created_date_str = work.get("created_date")
+            updated_date_str = work.get("updated_date")
+            
+            # Convert date strings to datetime objects if present
+            created_date = None
+            updated_date = None
+            if created_date_str:
+                try:
+                    # OpenAlex returns dates in YYYY-MM-DD format
+                    created_date = datetime.strptime(created_date_str, "%Y-%m-%d")
+                except (ValueError, TypeError):
+                    created_date = None
+            if updated_date_str:
+                try:
+                    updated_date = datetime.strptime(updated_date_str, "%Y-%m-%d")
+                except (ValueError, TypeError):
+                    updated_date = None
+            
+            return LiteraturePaper(
+                id=paper_id,
+                title=title,
+                authors=authors,
+                publication_year=publication_year,
+                journal=journal,
+                abstract=abstract,
+                doi=doi,
+                url=url,
+                citation_count=citation_count,
+                open_access=open_access,
+                topics=topics[:10],  # Limit to top 10 topics
+                created_date=created_date,
+                updated_date=updated_date
+            )
+            
+        except Exception as e:
+            logger.error(f"Error transforming work to paper: {e}")
+            return None
+
+
+class LiteratureService:
+    """Literature service providing high-level operations."""
+    
+    def __init__(self):
+        """Initialize the service."""
+        self.openalex_service = OpenAlexService()
+    
+    async def search_literature(self, query: LiteratureSearchQuery) -> LiteratureSearchResponse:
+        """
+        Search for literature papers.
+        
+        Args:
+            query: Search query parameters
+            
+        Returns:
+            Literature search response
+        """
+        async with self.openalex_service as service:
+            return await service.search_papers(query)
+    
+    async def get_paper_details(self, paper_id: str) -> LiteratureDetailResponse:
+        """
+        Get detailed paper information including related papers.
+        
+        Args:
+            paper_id: Paper ID
+            
+        Returns:
+            Detailed paper information
+        """
+        async with self.openalex_service as service:
+            paper = await service.get_paper_by_id(paper_id)
+            if not paper:
+                raise ValueError(f"Paper not found: {paper_id}")
+            
+            # Get related papers in parallel
+            related_papers_task = service.get_related_papers(paper_id, limit=5)
+            related_papers = await related_papers_task
+            
+            return LiteratureDetailResponse(
+                paper=paper,
+                related_papers=related_papers,
+                citations=[]  # Could be implemented with additional API calls
+            )
+
+
+# Service instance
+literature_service = LiteratureService()
+
+
+================================================================================
+FILE: start_server.py
+================================================================================
+
+#!/usr/bin/env python3
+"""Development server startup script."""
+
+import subprocess
+import sys
+import os
+from pathlib import Path
+
+def check_dependencies():
+    """Check if required dependencies are installed."""
+    try:
+        import fastapi
+        import uvicorn
+        import httpx
+        import pydantic
+        print("✅ All required dependencies are installed")
+        return True
+    except ImportError as e:
+        print(f"❌ Missing dependency: {e}")
+        print("Please install dependencies: pip install -r requirements.txt")
+        return False
+
+def setup_environment():
+    """Setup environment variables."""
+    # Check if .env file exists
+    env_file = Path(".env")
+    if not env_file.exists():
+        print("⚠️  No .env file found. Using default configuration.")
+        print("Copy .env.example to .env and configure as needed.")
+    
+    # Set default environment variables
+    os.environ.setdefault("DEBUG", "true")
+    os.environ.setdefault("HOST", "0.0.0.0")
+    os.environ.setdefault("PORT", "8000")
+
+def main():
+    """Start the development server."""
+    print("🚀 Starting LuoThink2.0 Literature API Server...")
+    print("=" * 60)
+    
+    # Check dependencies
+    if not check_dependencies():
+        sys.exit(1)
+    
+    # Setup environment
+    setup_environment()
+    
+    # Import and start the application
+    try:
+        from app.main import app
+        import uvicorn
+        
+        print("Starting Uvicorn server...")
+        print("Server will be available at: http://localhost:8000")
+        print("API Documentation: http://localhost:8000/docs")
+        print("Health Check: http://localhost:8000/health")
+        print("=" * 60)
+        
+        uvicorn.run(
+            "app.main:app",
+            host="0.0.0.0",
+            port=8000,
+            reload=True,
+            log_level="info",
+        )
+        
+    except Exception as e:
+        print(f"❌ Failed to start server: {e}")
+        sys.exit(1)
+
+if __name__ == "__main__":
+    main()
+
+
+================================================================================
+FILE: test_api.py
+================================================================================
+
+#!/usr/bin/env python3
+"""Simple test script for the literature API."""
+
+import asyncio
+import httpx
+import json
+from typing import Dict, Any
+
+async def test_health_check():
+    """Test the health check endpoint."""
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.get("http://localhost:8000/health")
+            print(f"Health Check: {response.status_code}")
+            if response.status_code == 200:
+                data = response.json()
+                print(f"Health Status: {data}")
+            return response.status_code == 200
+        except Exception as e:
+            print(f"Health check failed: {e}")
+            return False
+
+async def test_literature_search():
+    """Test the literature search endpoint."""
+    async with httpx.AsyncClient() as client:
+        try:
+            # Test search for "machine learning"
+            params = {
+                "q": "machine learning",
+                "page": 1,
+                "per_page": 5
+            }
+            
+            response = await client.get(
+                "http://localhost:8000/api/v1/literature/search",
+                params=params
+            )
+            
+            print(f"\nLiterature Search: {response.status_code}")
+            
+            if response.status_code == 200:
+                data = response.json()
+                print(f"Found {data['total_count']} papers")
+                print(f"Showing {len(data['papers'])} papers on page {data['page']}")
+                
+                if data['papers']:
+                    first_paper = data['papers'][0]
+                    print(f"\nFirst paper:")
+                    print(f"Title: {first_paper['title']}")
+                    print(f"Authors: {[author['name'] for author in first_paper['authors']]}")
+                    print(f"Year: {first_paper['publication_year']}")
+                    print(f"Journal: {first_paper.get('journal', {}).get('name', 'N/A')}")
+                    print(f"Citations: {first_paper['citation_count']}")
+                    print(f"Open Access: {first_paper['open_access']}")
+                    print(f"URL: {first_paper['url']}")
+                    
+                    # Test getting paper details
+                    if first_paper['id']:
+                        await test_paper_details(first_paper['id'])
+                        
+                return True
+            else:
+                print(f"Search failed: {response.text}")
+                return False
+                
+        except Exception as e:
+            print(f"Literature search failed: {e}")
+            return False
+
+async def test_paper_details(paper_id: str):
+    """Test getting paper details."""
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.get(f"http://localhost:8000/api/v1/literature/{paper_id}")
+            
+            print(f"\nPaper Details: {response.status_code}")
+            
+            if response.status_code == 200:
+                data = response.json()
+                paper = data['paper']
+                print(f"Paper ID: {paper['id']}")
+                print(f"Related papers: {len(data['related_papers'])}")
+                return True
+            else:
+                print(f"Paper details failed: {response.text}")
+                return False
+                
+        except Exception as e:
+            print(f"Paper details failed: {e}")
+            return False
+
+async def main():
+    """Run all tests."""
+    print("Testing LuoThink2.0 Literature API...")
+    print("=" * 50)
+    
+    # Test health check
+    health_ok = await test_health_check()
+    if not health_ok:
+        print("\n❌ Health check failed. Make sure the server is running on port 8000")
+        return
+    
+    print("\n✅ Health check passed")
+    
+    # Test literature search
+    search_ok = await test_literature_search()
+    if search_ok:
+        print("\n✅ Literature search test passed")
+    else:
+        print("\n❌ Literature search test failed")
+    
+    print("\n" + "=" * 50)
+    print("API testing completed!")
+
+if __name__ == "__main__":
+    asyncio.run(main())
+
