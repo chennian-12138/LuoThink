@@ -1,8 +1,10 @@
 {
   "/_not-found/page": "app/_not-found/page.js",
-  "/api/literature-new/network/route": "app/api/literature-new/network/route.js",
   "/page": "app/page.js",
   "/dashboard/main/page": "app/dashboard/main/page.js",
-  "/dashboard/literature-dashboard/page": "app/dashboard/literature-dashboard/page.js",
-  "/literatureMap/page": "app/literatureMap/page.js"
+  "/dashboard/users-list/page": "app/dashboard/users-list/page.js",
+  "/dashboard/settings/page": "app/dashboard/settings/page.js",
+  "/home/page": "app/home/page.js",
+  "/pricing/page": "app/pricing/page.js",
+  "/dashboard/subscription/page": "app/dashboard/subscription/page.js"
 }

@@ -18,7 +18,16 @@ export async function POST(req: Request): Promise<Response> {
 
     // 验证参数
     const validatedMaxPapers = Math.max(10, Math.min(1000, max_papers || 250));
-    const validatedClusteringMethod = clustering_method === 'llm' ? 'llm' : 'traditional';
+    
+    // 支持多种聚类方法：traditional, specter2 (llm暂时移除)
+    let validatedClusteringMethod = 'traditional';
+    if (clustering_method === 'specter2') {
+      validatedClusteringMethod = 'specter2';
+    } else if (clustering_method === 'llm') {
+      // LLM聚类暂时移除，回退到传统聚类
+      validatedClusteringMethod = 'traditional';
+      console.warn('LLM聚类方法暂时未实现，回退到传统聚类');
+    }
 
     // 调用后端网络生成API
     const backendUrl = `${BACKEND_BASE_URL}/api/v1/literature/network/generate`;

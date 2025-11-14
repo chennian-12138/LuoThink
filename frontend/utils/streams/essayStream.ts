@@ -4,6 +4,7 @@ import {
   ParsedEvent,
   ReconnectInterval
 } from 'eventsource-parser';
+import { getMoonshotModel } from './moonshotConfig';
 
 const createPrompt = (topic: string, words: string, essayType: string) => {
   const data = (topic: any, words: string, essayType: string) => {
@@ -32,14 +33,17 @@ export async function OpenAIStream(
 
   const system = { role: 'system', content: prompt };
 
-  const res = await fetch(`https://api.openai.com/v1/chat/completions`, {
+  // 将OpenAI模型映射到Kimi模型
+  const moonshotModel = getMoonshotModel(model);
+  
+  const res = await fetch(`https://api.moonshot.cn/v1/chat/completions`, {
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${key || process.env.NEXT_PUBLIC_OPENAI_API_KEY}`
+      Authorization: `Bearer ${key || process.env.NEXT_PUBLIC_MOONSHOT_API_KEY}`
     },
     method: 'POST',
     body: JSON.stringify({
-      model,
+      model: moonshotModel,
       messages: [system],
       temperature: 0,
       stream: true
@@ -53,7 +57,7 @@ export async function OpenAIStream(
     const statusText = res.statusText;
     const result = await res.body?.getReader().read();
     throw new Error(
-      `OpenAI API returned an error: ${
+      `Kimi API returned an error: ${
         decoder.decode(result?.value) || statusText
       }`
     );

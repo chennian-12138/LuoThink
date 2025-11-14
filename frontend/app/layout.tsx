@@ -14,61 +14,60 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <title>
-          Horizon UI Boilerplate - Launch your startup project 10X in a few
-          moments - The best NextJS Boilerplate (This is an example)
+          络思LuoThink - 基于AI的学术研究平台
         </title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         {/* <!--  Social tags   --> */}
         <meta
           name="keywords"
-          content="Add here your main keywords and separate them with a comma"
+          content="学术研究,AI助手,文献分析,络思,LuoThink,人工智能,学术研究工具"
         />
-        <meta name="description" content="Add here your website description" />
+        <meta name="description" content="络思LuoThink是一个基于人工智能的学术研究平台，提供文献分析、智能对话和学术写作辅助功能。" />
         {/* <!-- Schema.org markup for Google+ --> */}
-        <meta itemProp="name" content="Add here your website name / title" />
+        <meta itemProp="name" content="络思LuoThink - 基于AI的学术研究平台" />
         <meta
           itemProp="description"
-          content="Add here your website description"
+          content="络思LuoThink是一个基于人工智能的学术研究平台，提供文献分析、智能对话和学术写作辅助功能。"
         />
         <meta
           itemProp="image"
-          content="Add here the link for your website SEO image"
+          content="/img/logo.png"
         />
         {/* <!-- Twitter Card data --> */}
         <meta name="twitter:card" content="product" />
         <meta
           name="twitter:title"
-          content="Add here your website name / title"
+          content="络思LuoThink - 基于AI的学术研究平台"
         />
         <meta
           name="twitter:description"
-          content="Add here your website description"
+          content="络思LuoThink是一个基于人工智能的学术研究平台，提供文献分析、智能对话和学术写作辅助功能。"
         />
         <meta
           name="twitter:image"
-          content="Add here the link for your website SEO image"
+          content="/img/logo.png"
         />
         {/* <!-- Open Graph data --> */}
         <meta
           property="og:title"
-          content="Add here your website name / title"
+          content="络思LuoThink - 基于AI的学术研究平台"
         />
         <meta property="og:type" content="product" />
-        <meta property="og:url" content="https://your-website.com" />
+        <meta property="og:url" content="https://luothink.com" />
         <meta
           property="og:image"
-          content="Add here the link for your website SEO image"
+          content="/img/logo.png"
         />
         <meta
           property="og:description"
-          content="Add here your website description"
+          content="络思LuoThink是一个基于人工智能的学术研究平台，提供文献分析、智能对话和学术写作辅助功能。"
         />
         <meta
           property="og:site_name"
-          content="Add here your website name / title"
+          content="络思LuoThink"
         />
-        <link rel="canonical" href="https://your-website.com" />
-        <link rel="icon" href="/img/favicon.ico" />
+        <link rel="canonical" href="https://luothink.com" />
+        <link rel="icon" href="/favicon.ico" />
       </head>
       <body id={'root'} className="loading bg-white">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>

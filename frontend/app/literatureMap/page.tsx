@@ -32,6 +32,7 @@ export default function LiteratureMapPage() {
   const [error, setError] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
+  const [clusteringMethod, setClusteringMethod] = useState<'traditional' | 'specter2' | 'llm'>('traditional');
 
   // 加载VOSviewer-network.json数据
   const loadVOSData = async () => {
@@ -116,7 +117,7 @@ export default function LiteratureMapPage() {
         body: JSON.stringify({ 
           keywords: query.trim(), 
           max_papers: 200,
-          clustering_method: 'traditional' 
+          clustering_method: clusteringMethod 
         })
       });
 
@@ -229,6 +230,26 @@ export default function LiteratureMapPage() {
                   </>
                 )}
               </Button>
+            </div>
+            
+            {/* 聚类方法选择器 */}
+            <div className="mt-3 flex items-center gap-4">
+              <label className="text-sm font-medium text-gray-700">聚类方法:</label>
+              <select
+                value={clusteringMethod}
+                onChange={(e) => setClusteringMethod(e.target.value as 'traditional' | 'specter2' | 'llm')}
+                className="px-3 py-1 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                disabled={isSearching}
+              >
+                <option value="traditional">传统聚类</option>
+                <option value="specter2">SPECTER2语义聚类</option>
+                {/* <option value="llm">LLM智能聚类</option> // 暂时移除，后续实现 */}
+              </select>
+              <div className="text-xs text-gray-500">
+                {clusteringMethod === 'traditional' && '基于文献元数据特征'}
+                {clusteringMethod === 'specter2' && '基于文献语义嵌入'}
+                {/* {clusteringMethod === 'llm' && '基于大语言模型'} // 暂时移除 */}
+              </div>
             </div>
           </form>
           

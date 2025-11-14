@@ -58,13 +58,13 @@ const DashboardLayout: React.FC<Props> = (props: Props) => {
                   <Sidebar routes={routes} setOpen={setOpen} />
                   <div className="h-full w-full dark:bg-zinc-950">
                     <main
-                      className={`mx-2.5 flex-none transition-all dark:bg-zinc-950 md:pr-2 xl:ml-[328px]`}
+                      className={`mx-2.5 flex-none transition-all dark:bg-zinc-950 md:pr-2 ${open ? 'xl:ml-[280px]' : 'xl:ml-[20px]'}`}
                     >
-                      <div className="mx-auto min-h-screen p-2 !pt-[90px] md:p-2 md:!pt-[118px]">
+                      <div className="mx-auto min-h-[calc(100vh-90px)] p-2 !pt-[80px] md:p-2 md:!pt-[90px]">
                         {props.children}
                       </div>
                       <Navbar brandText={getActiveRoute(routes, pathname)} />
-                      <div className="p-3">
+                      <div className="p-2">
                         <Footer />
                       </div>
                     </main>

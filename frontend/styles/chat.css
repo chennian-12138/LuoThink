@@ -1,0 +1,629 @@
+/* 聊天界面样式 - 固定布局重构 */
+
+/* 聊天容器 - 全屏固定布局 */
+.chat-container {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 固定布局主容器 */
+.chat-layout-fixed {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* 固定侧边栏 */
+.chat-sidebar-fixed {
+  flex-shrink: 0;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 主聊天区域 - 固定布局 */
+.chat-main-fixed {
+  flex: 1;
+  min-width: 0;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 固定头部工具栏 */
+.chat-header-fixed {
+  flex-shrink: 0;
+  background: inherit;
+  border-bottom: 1px solid;
+}
+
+/* 可滚动消息列表 - 唯一滚动区域 */
+.chat-messages-fixed {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+/* 固定输入框区域 */
+.chat-input-fixed {
+  flex-shrink: 0;
+  background: inherit;
+  border-top: 1px solid;
+}
+
+/* 聊天容器固定高度 */
+.chat-container {
+  height: calc(100vh - 90px);
+  max-height: calc(100vh - 90px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 消息列表容器 - 关键样式 */
+.chat-messages-container {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: thin;
+  scrollbar-color: #6b7280 #374151;
+}
+
+.chat-messages-container::-webkit-scrollbar {
+  width: 6px;
+}
+
+.chat-messages-container::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 3px;
+}
+
+.dark .chat-messages-container::-webkit-scrollbar-track {
+  background: #374151;
+}
+
+.chat-messages-container::-webkit-scrollbar-thumb {
+  background: #888;
+  border-radius: 3px;
+}
+
+.chat-messages-container::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
+/* 防止消息内容撑开容器 */
+.chat-messages-container .ant-list-item {
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+/* 代码块样式 */
+.code-block {
+  margin: 8px 0;
+  border: 1px solid #e1e5e9;
+  border-radius: 6px;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.code-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background-color: #f6f8fa;
+  border-bottom: 1px solid #e1e5e9;
+  font-size: 12px;
+  color: #656d76;
+}
+
+.dark .code-header {
+  background-color: #21262d;
+  border-color: #30363d;
+  color: #8b949e;
+}
+
+.code-language {
+  font-weight: 500;
+}
+
+.code-block pre {
+  margin: 0;
+  padding: 16px;
+  overflow-x: auto;
+  background-color: #f6f8fa;
+  max-width: 100%;
+}
+
+.dark .code-block pre {
+  background-color: #161b22;
+}
+
+.code-block code {
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 14px;
+  line-height: 1.45;
+  word-break: break-all;
+  white-space: pre-wrap;
+}
+
+/* Markdown表格样式 */
+.markdown-table {
+  border-collapse: collapse;
+  margin: 16px 0;
+  width: 100%;
+  max-width: 100%;
+  display: block;
+  overflow-x: auto;
+}
+
+.markdown-table th,
+.markdown-table td {
+  border: 1px solid #d0d7de;
+  padding: 8px 12px;
+  text-align: left;
+  word-break: break-word;
+}
+
+.dark .markdown-table th,
+.dark .markdown-table td {
+  border-color: #30363d;
+}
+
+.markdown-table th {
+  background-color: #f6f8fa;
+  font-weight: 600;
+}
+
+.dark .markdown-table th {
+  background-color: #21262d;
+}
+
+/* 消息列表样式 */
+.message-list {
+  padding: 0 !important;
+  width: 100%;
+}
+
+.message-list .ant-list-item {
+  padding: 0 !important;
+  border-bottom: none !important;
+  width: 100%;
+  max-width: 100%;
+}
+
+/* 用户消息样式 */
+.message-list .ant-list-item:nth-child(even) {
+  background-color: transparent;
+}
+
+/* AI消息样式 */
+.message-list .ant-list-item:nth-child(odd) {
+  background-color: transparent;
+}
+
+/* 消息内容样式 - 防止撑开 */
+.message-content {
+  max-width: 100%;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+/* 消息气泡最大宽度限制 */
+.message-bubble {
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+/* 聊天侧边栏样式 */
+.chat-sidebar-list .ant-list-item {
+  padding: 8px 12px !important;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+.chat-sidebar-list .ant-list-item:hover {
+  background-color: #f5f5f5;
+}
+
+.dark .chat-sidebar-list .ant-list-item:hover {
+  background-color: #1f2937;
+}
+
+/* 滚动条样式 */
+.chat-messages-container::-webkit-scrollbar {
+  width: 6px;
+}
+
+.chat-messages-container::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 3px;
+}
+
+.dark .chat-messages-container::-webkit-scrollbar-track {
+  background: #374151;
+}
+
+.chat-messages-container::-webkit-scrollbar-thumb {
+  background: #888;
+  border-radius: 3px;
+}
+
+.chat-messages-container::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
+/* 输入框样式 */
+.chat-input textarea {
+  resize: none !important;
+}
+
+.chat-input .ant-input:focus {
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+/* 文件上传区域 */
+.file-upload-area {
+  border: 2px dashed #d1d5db;
+  border-radius: 8px;
+  padding: 20px;
+  text-align: center;
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.file-upload-area:hover {
+  border-color: #3b82f6;
+  background-color: #f8fafc;
+}
+
+.dark .file-upload-area {
+  border-color: #4b5563;
+}
+
+.dark .file-upload-area:hover {
+  border-color: #60a5fa;
+  background-color: #1f2937;
+}
+
+/* 加载动画 */
+.loading-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.loading-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #3b82f6;
+  animation: loading 1.4s infinite ease-in-out both;
+}
+
+.loading-dots span:nth-child(1) {
+  animation-delay: -0.32s;
+}
+
+.loading-dots span:nth-child(2) {
+  animation-delay: -0.16s;
+}
+
+@keyframes loading {
+  0%, 80%, 100% {
+    transform: scale(0);
+  }
+  40% {
+    transform: scale(1);
+  }
+}
+
+/* 数学公式样式 */
+.katex {
+  font-size: 1em;
+}
+
+.katex-display {
+  margin: 1em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.5em 0;
+  background-color: #f8f9fa;
+  border-radius: 8px;
+  padding: 1em;
+  max-width: 100%;
+}
+
+.dark .katex-display {
+  background-color: #1a1a1a;
+  border: 1px solid #374151;
+}
+
+/* 优化的代码块样式 - 支持SyntaxHighlighter */
+.code-block {
+  margin: 16px 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  max-width: 100%;
+}
+
+/* 长代码自动换行 */
+.code-block pre {
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow-x: auto;
+}
+
+.code-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 16px;
+  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 13px;
+  color: #475569;
+  font-weight: 500;
+}
+
+.dark .code-header {
+  background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+  border-color: #475569;
+  color: #cbd5e1;
+}
+
+.code-language {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* SyntaxHighlighter 容器样式 */
+.code-block > div {
+  margin: 0 !important;
+}
+
+/* 行内代码样式 */
+.inline-code {
+  background-color: #f1f5f9;
+  color: #dc2626;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 0.9em;
+  border: 1px solid #e2e8f0;
+}
+
+.dark .inline-code {
+  background-color: #334155;
+  color: #f87171;
+  border-color: #475569;
+}
+
+/* 复制按钮样式 */
+.code-header .ant-btn {
+  color: #64748b;
+  transition: all 0.2s ease;
+}
+
+.code-header .ant-btn:hover {
+  color: #3b82f6;
+  background-color: rgba(59, 130, 246, 0.1);
+}
+
+.dark .code-header .ant-btn:hover {
+  color: #60a5fa;
+  background-color: rgba(96, 165, 250, 0.1);
+}
+
+/* 代码行号样式优化 */
+.code-block .react-syntax-highlighter-line-number {
+  color: #9ca3af !important;
+  font-size: 12px !important;
+  min-width: 2em !important;
+  padding-right: 1em !important;
+}
+
+.dark .code-block .react-syntax-highlighter-line-number {
+  color: #6b7280 !important;
+}
+
+/* 数学公式特殊样式 */
+.katex .mord {
+  color: inherit;
+}
+
+.katex .mrel {
+  color: #3b82f6;
+}
+
+.dark .katex .mrel {
+  color: #60a5fa;
+}
+
+/* 公式编号 */
+.katex .eqn-num {
+  color: #6b7280;
+  font-size: 0.9em;
+}
+
+.dark .katex .eqn-num {
+  color: #9ca3af;
+}
+
+/* 响应式设计 - 针对固定布局优化 */
+@media (max-width: 768px) {
+  /* 移动端侧边栏全屏 */
+  .chat-sidebar-fixed {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100% !important;
+    height: 100vh !important;
+    z-index: 1000;
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+  }
+  
+  .chat-sidebar-fixed.open {
+    transform: translateX(0);
+  }
+  
+  /* 消息布局优化 */
+  .message-list .ant-list-item {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+  }
+  
+  .message-list .ant-list-item > div {
+    max-width: 100% !important;
+  }
+  
+  /* 输入框优化 */
+  .chat-input-fixed {
+    padding: 12px !important;
+  }
+  
+  .chat-input-fixed .ant-input {
+    font-size: 16px !important; /* 防止iOS缩放 */
+  }
+}
+
+/* 小屏幕优化 */
+@media (max-width: 480px) {
+  /* 头部工具栏优化 */
+  .chat-header-fixed {
+    padding: 8px 12px !important;
+  }
+  
+  .chat-header-fixed h5 {
+    font-size: 14px !important;
+  }
+  
+  /* 消息气泡优化 */
+  .message-bubble {
+    max-width: 85% !important;
+    padding: 8px 12px !important;
+  }
+  
+  /* 输入框按钮优化 */
+  .chat-input-fixed .ant-btn {
+    padding: 4px 12px !important;
+    font-size: 12px !important;
+  }
+}
+
+/* 大屏幕优化 */
+@media (min-width: 1200px) {
+  /* 更好的视觉比例 */
+  .chat-sidebar-fixed {
+    width: 280px !important;
+  }
+  
+  .chat-messages-fixed {
+    padding: 20px !important;
+  }
+}
+
+/* 确保固定布局不溢出 */
+.chat-layout-fixed,
+.chat-sidebar-fixed,
+.chat-main-fixed {
+  max-height: 100vh;
+  box-sizing: border-box;
+}
+
+/* 防止iOS橡皮筋效果 */
+.chat-messages-container {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* 暗色主题下的边框颜色 */
+.dark .chat-header-fixed {
+  border-color: #374151 !important;
+}
+
+.dark .chat-input-fixed {
+  border-color: #374151 !important;
+}
+
+.dark .chat-sidebar-fixed {
+  border-color: #374151 !important;
+}
+
+/* 暗色主题适配 */
+.dark {
+  color-scheme: dark;
+}
+
+.dark .prose {
+  color: #e5e7eb;
+}
+
+.dark .prose-invert {
+  color: #f3f4f6;
+}
+
+/* 自定义滚动条 */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #6b7280 #374151;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #374151;
+  border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #6b7280;
+  border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+
+/* 防止内容撑开的关键样式 */
+.prose {
+  max-width: 100%;
+}
+
+.prose pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.prose table {
+  max-width: 100%;
+  display: block;
+  overflow-x: auto;
+}
+
+.prose img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* 消息列表项样式优化 */
+.ant-list-item {
+  max-width: 100%;
+}
+
+.ant-list-item > div {
+  max-width: 100%;
+}

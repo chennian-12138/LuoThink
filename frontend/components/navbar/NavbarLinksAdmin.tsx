@@ -15,7 +15,7 @@ import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useContext, useEffect, useState } from 'react';
-import { FiAlignJustify } from 'react-icons/fi';
+import { FiAlignJustify, FiX } from 'react-icons/fi';
 import {
   HiOutlineArrowRightOnRectangle,
   HiOutlineInformationCircle,
@@ -47,11 +47,11 @@ export default function HeaderLinks() {
   return (
     <div className="relative flex min-w-max max-w-max flex-grow items-center justify-around gap-1 rounded-md md:px-2 md:py-2 md:pl-3 xl:gap-2">
       <Button
-        variant="outline"
-        className="flex h-9 min-w-9 cursor-pointer rounded-full border-zinc-200 p-0 text-xl text-foreground dark:border-zinc-800 dark:text-white md:min-h-10 md:min-w-10 xl:hidden"
+        variant={open ? "secondary" : "ghost"}
+        className="flex h-9 min-w-9 cursor-pointer rounded-full border-zinc-200 p-0 text-xl text-foreground hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:text-white dark:hover:bg-zinc-800 dark:hover:text-white md:min-h-10 md:min-w-10 transition-all"
         onClick={onOpen}
       >
-        <FiAlignJustify className="h-4 w-4" />
+        {open ? <FiX className="h-4 w-4" /> : <FiAlignJustify className="h-4 w-4" />}
       </Button>
       <Button
         variant="outline"

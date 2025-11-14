@@ -16,20 +16,30 @@
       "static/chunks/main-app.js",
       "static/chunks/app/dashboard/main/page.js"
     ],
-    "/dashboard/literature-dashboard/page": [
+    "/dashboard/users-list/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/literature-dashboard/page.js"
+      "static/chunks/app/dashboard/users-list/page.js"
     ],
-    "/literatureMap/page": [
+    "/dashboard/settings/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/literatureMap/page.js"
+      "static/chunks/app/dashboard/settings/page.js"
     ],
-    "/api/literature-new/network/route": [
+    "/home/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/api/literature-new/network/route.js"
+      "static/chunks/app/home/page.js"
+    ],
+    "/pricing/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/pricing/page.js"
+    ],
+    "/dashboard/subscription/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/subscription/page.js"
     ],
     "/_not-found/page": [
       "static/chunks/webpack.js",

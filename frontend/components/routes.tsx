@@ -18,34 +18,12 @@ export const routes: IRoute[] = [
     collapse: false
   },
   {
-    name: 'AI Pages',
-    path: '/ai-pages',
+    name: 'AI Chat',
+    path: '/dashboard/ai-chat',
     icon: (
       <HiOutlineCpuChip className="-mt-[7px] h-4 w-4 stroke-2 text-inherit" />
     ),
-    collapse: true,
-    items: [
-      {
-        name: 'AI Generator',
-        path: '/dashboard/ai-generator',
-        collapse: false
-      },
-      {
-        name: 'AI Assistant',
-        path: '/dashboard/ai-assistant',
-        collapse: false
-      },
-      {
-        name: 'AI Chat',
-        path: '/dashboard/ai-chat',
-        collapse: false
-      },
-      {
-        name: 'AI Text to Speech',
-        path: '/dashboard/ai-text-to-speech',
-        collapse: false
-      }
-    ]
+    collapse: false
   },
   // {
   //  name: 'AI Generator',

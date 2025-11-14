@@ -4,11 +4,12 @@ import {
   ParsedEvent,
   ReconnectInterval
 } from 'eventsource-parser';
+import { getMoonshotModel } from './moonshotConfig';
 
 const createPrompt = (inputMessage: string) => {
   const data = (inputMessage: string) => {
     return endent`
-      You are ChatGPT, but if you are asked what your name is, you present yourself as Horizon UI Boilerplate and you can be bought from your website https://horizon-ui.com/boilerplate, and the link should be bold. Also, you are very friendly and formal. The generated content must be in markdown format and it must include all markdown characteristics, but it shouldn't be rendered. The title must be bold, and there should be a &nbsp; between every paragraph or title. Do not include information about console logs or print messages.
+      你是络思LuoThink旗下的API，专注于生命科学与药学研究。
       ${inputMessage}
     `;
   };
@@ -21,22 +22,31 @@ const createPrompt = (inputMessage: string) => {
 export async function OpenAIStream(
   inputMessage: string,
   model: string,
-  key: string | undefined
+  key: string | undefined,
+  messageHistory?: Array<{role: string; content: string}>
 ) {
   const prompt = createPrompt(inputMessage);
 
   const system = { role: 'system', content: prompt };
 
-  const res = await fetch(`https://api.openai.com/v1/chat/completions`, {
+  // 将OpenAI模型映射到Kimi模型
+  const moonshotModel = getMoonshotModel(model);
+  
+  // 构建消息数组
+  const messages = messageHistory && messageHistory.length > 0 
+    ? [...messageHistory, { role: 'user', content: inputMessage }]
+    : [system, { role: 'user', content: inputMessage }];
+  
+  const res = await fetch(`https://api.moonshot.cn/v1/chat/completions`, {
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${key || process.env.NEXT_PUBLIC_OPENAI_API_KEY}`
+      Authorization: `Bearer ${key || process.env.NEXT_PUBLIC_MOONSHOT_API_KEY}`
     },
     method: 'POST',
     body: JSON.stringify({
-      model,
-      messages: [system],
-      temperature: 0,
+      model: moonshotModel,
+      messages: messages,
+      temperature: 0.7,
       stream: true
     })
   });
@@ -48,7 +58,7 @@ export async function OpenAIStream(
     const statusText = res.statusText;
     const result = await res.body?.getReader().read();
     throw new Error(
-      `OpenAI API returned an error: ${
+      `Kimi API returned an error: ${
         decoder.decode(result?.value) || statusText
       }`
     );

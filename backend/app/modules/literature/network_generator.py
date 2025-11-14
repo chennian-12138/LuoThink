@@ -260,14 +260,585 @@ class NetworkGenerator:
             return await self._search_literature(keywords, max_papers)
     
     async def _cluster_papers(self, papers: List[LiteraturePaper], method: str) -> List[int]:
-        """文献聚类 - 简化版本"""
-        # 简单回退：基于文献索引的循环聚类
-        n_papers = len(papers)
-        if n_papers <= 2:
-            return [0] * n_papers
-        else:
-            n_clusters = min(5, max(2, n_papers // 10))
-            return [i % n_clusters for i in range(n_papers)]
+        """
+        文献聚类 - 基于SPECTER2嵌入的语义聚类
+        
+        Args:
+            papers: 文献列表
+            method: 聚类方法 ("traditional" 或 "specter2")
+            
+        Returns:
+            每个文献的聚类标签列表
+        """
+        try:
+            n_papers = len(papers)
+            if n_papers <= 2:
+                return [0] * n_papers
+            
+            logger.info(f"开始聚类分析: 方法={method}, 文献数量={n_papers}")
+            
+            if method == "specter2":
+                # 使用SPECTER2嵌入进行语义聚类
+                return await self._cluster_papers_with_specter2(papers)
+            else:
+                # 传统聚类方法（基于文献特征）
+                return await self._cluster_papers_traditional(papers)
+                
+        except Exception as e:
+            logger.error(f"聚类分析失败: {e}，回退到简单聚类")
+            # 回退到简单循环聚类
+            n_clusters = min(5, max(2, len(papers) // 10))
+            return [i % n_clusters for i in range(len(papers))]
+
+    async def _cluster_papers_with_specter2(self, papers: List[LiteraturePaper]) -> List[int]:
+        """
+        基于SPECTER2嵌入的语义聚类
+        
+        步骤：
+        1. 获取文献的SPECTER2嵌入向量
+        2. 使用K-means或DBSCAN进行聚类
+        3. 动态确定最优聚类数量
+        4. 返回聚类标签
+        """
+        try:
+            logger.info("开始SPECTER2语义聚类")
+            
+            # 1. 获取SPECTER2嵌入
+            embeddings = await self._get_specter2_embeddings(papers)
+            
+            if embeddings is None or len(embeddings) == 0:
+                logger.warning("无法获取SPECTER2嵌入，回退到传统聚类")
+                return await self._cluster_papers_traditional(papers)
+            
+            # 2. 标准化嵌入向量
+            from sklearn.preprocessing import StandardScaler
+            scaler = StandardScaler()
+            embeddings_scaled = scaler.fit_transform(embeddings)
+            
+            # 3. 降维处理（如果嵌入维度很高）
+            if embeddings_scaled.shape[1] > 50:
+                from sklearn.decomposition import PCA
+                pca = PCA(n_components=50, random_state=42)
+                embeddings_scaled = pca.fit_transform(embeddings_scaled)
+                logger.info(f"嵌入降维到 {embeddings_scaled.shape[1]} 维")
+            
+            # 4. 动态确定最优聚类数量
+            n_samples = len(papers)
+            max_clusters = min(10, max(2, n_samples // 15))  # 最多10个聚类
+            min_clusters = max(2, min(3, n_samples // 30))   # 最少2个聚类
+            
+            logger.info(f"聚类数量范围: {min_clusters} - {max_clusters}")
+            
+            # 5. 使用K-means进行聚类（带最优聚类数选择）
+            if n_samples >= 10:  # 只有样本足够时才进行复杂聚类
+                best_n_clusters, best_score = self._find_optimal_clusters(
+                    embeddings_scaled, min_clusters, max_clusters
+                )
+                logger.info(f"最优聚类数量: {best_n_clusters}, 轮廓系数: {best_score:.3f}")
+            else:
+                best_n_clusters = min_clusters
+            
+            # 6. 执行K-means聚类
+            from sklearn.cluster import KMeans
+            kmeans = KMeans(n_clusters=best_n_clusters, random_state=42, n_init=10)
+            cluster_labels = kmeans.fit_predict(embeddings_scaled)
+            
+            # 7. 聚类质量评估
+            if n_samples >= 10:
+                from sklearn.metrics import silhouette_score
+                silhouette_avg = silhouette_score(embeddings_scaled, cluster_labels)
+                logger.info(f"聚类质量评估 - 轮廓系数: {silhouette_avg:.3f}")
+            
+            logger.info(f"SPECTER2语义聚类完成: {best_n_clusters} 个聚类")
+            return cluster_labels.tolist()
+            
+        except Exception as e:
+            logger.error(f"SPECTER2聚类失败: {e}，回退到传统聚类")
+            return await self._cluster_papers_traditional(papers)
+
+    async def _get_specter2_embeddings(self, papers: List[LiteraturePaper]) -> Optional[np.ndarray]:
+        """
+        获取文献的SPECTER2嵌入向量
+        
+        方法：
+        1. 尝试从本地SPECTER2模型获取
+        2. 如果本地不可用，尝试从OpenAlex API获取
+        3. 如果都不可用，基于文献元数据生成简化嵌入
+        """
+        try:
+            logger.info(f"开始获取 {len(papers)} 篇文献的SPECTER2嵌入")
+            
+            # 方法1: 尝试使用本地SPECTER2模型
+            embeddings = await self._get_specter2_embeddings_local(papers)
+            if embeddings is not None:
+                logger.info("成功获取本地SPECTER2嵌入")
+                return embeddings
+            
+            # 方法2: 尝试从OpenAlex API获取嵌入信息
+            embeddings = await self._get_specter2_embeddings_from_api(papers)
+            if embeddings is not None:
+                logger.info("成功从API获取SPECTER2嵌入")
+                return embeddings
+            
+            # 方法3: 基于文献元数据生成简化嵌入（回退方案）
+            logger.info("使用简化嵌入生成方案")
+            return self._generate_simplified_embeddings(papers)
+            
+        except Exception as e:
+            logger.error(f"获取SPECTER2嵌入失败: {e}")
+            return None
+
+    async def _get_specter2_embeddings_local(self, papers: List[LiteraturePaper]) -> Optional[np.ndarray]:
+        """
+        使用本地SPECTER2模型生成嵌入
+        
+        使用Hugging Face的transformers库加载本地SPECTER2模型
+        """
+        try:
+            import os
+            
+            # 尝试多种路径方案
+            possible_paths = [
+                "backend/models/specter2/specter2_base",  # 相对路径1
+                "../models/specter2/specter2_base",     # 相对路径2
+                "./specter2_base",                      # 相对路径3
+                "specter2_base",                        # 相对路径4
+                "/home/chennian/myProjects/LuoThink_V2.0/backend/models/specter2/specter2_base"  # 绝对路径
+            ]
+            
+            model_path = None
+            for path in possible_paths:
+                if os.path.exists(path):
+                    # 检查必需的文件
+                    required_files = ['config.json', 'pytorch_model.bin', 'tokenizer_config.json']
+                    if all(os.path.exists(os.path.join(path, f)) for f in required_files):
+                        model_path = path
+                        logger.info(f"找到有效的SPECTER2模型路径: {model_path}")
+                        break
+                    else:
+                        logger.warning(f"路径 {path} 存在但文件不完整")
+            
+            if model_path is None:
+                logger.info("未找到完整的SPECTER2模型文件")
+                # 列出当前目录内容帮助调试
+                current_dir = os.getcwd()
+                logger.info(f"当前工作目录: {current_dir}")
+                logger.info("当前目录内容:")
+                for item in os.listdir('.'):
+                    logger.info(f"  {item}")
+                
+                # 检查上级目录
+                parent_dir = os.path.dirname(current_dir)
+                if os.path.exists(parent_dir):
+                    logger.info("上级目录内容:")
+                    for item in os.listdir(parent_dir):
+                        logger.info(f"  {item}")
+                        
+                    # 检查models目录
+                    models_dir = os.path.join(parent_dir, 'models')
+                    if os.path.exists(models_dir):
+                        logger.info("models目录内容:")
+                        for item in os.listdir(models_dir):
+                            logger.info(f"  {item}")
+                            
+                        # 检查specter2目录
+                        specter2_dir = os.path.join(models_dir, 'specter2')
+                        if os.path.exists(specter2_dir):
+                            logger.info("specter2目录内容:")
+                            for item in os.listdir(specter2_dir):
+                                logger.info(f"  {item}")
+                                
+                            # 检查specter2_base目录
+                            base_dir = os.path.join(specter2_dir, 'specter2_base')
+                            if os.path.exists(base_dir):
+                                logger.info("specter2_base目录内容:")
+                                for item in os.listdir(base_dir):
+                                    logger.info(f"  {item}")
+                
+                return None
+            
+            logger.info(f"开始加载本地SPECTER2模型，路径: {model_path}")
+            
+            logger.info("开始加载本地SPECTER2模型...")
+            
+            # 导入必要的库
+            try:
+                from transformers import AutoTokenizer, AutoModel
+                import torch
+            except ImportError as e:
+                logger.error(f"缺少必要的依赖库: {e}")
+                return None
+            
+            # 加载分词器和模型
+            try:
+                tokenizer = AutoTokenizer.from_pretrained(model_path)
+                model = AutoModel.from_pretrained(model_path)
+                
+                # 设置模型为评估模式
+                model.eval()
+                
+                logger.info(f"SPECTER2模型加载成功，开始生成 {len(papers)} 篇文献的嵌入...")
+                
+                embeddings = []
+                
+                for i, paper in enumerate(papers):
+                    try:
+                        # 构建输入文本（标题 + 摘要）
+                        title = paper.title or ""
+                        abstract = paper.abstract or ""
+                        
+                        # 使用标题和摘要构建输入，用[SEP]分隔
+                        if abstract:
+                            text = f"{title} [SEP] {abstract}"
+                        else:
+                            text = title
+                        
+                        # 分词处理
+                        inputs = tokenizer(
+                            text, 
+                            return_tensors="pt", 
+                            max_length=512, 
+                            truncation=True,
+                            padding=True
+                        )
+                        
+                        # 生成嵌入（不需要梯度计算）
+                        with torch.no_grad():
+                            outputs = model(**inputs)
+                            
+                            # 使用[CLS] token的嵌入或者平均池化
+                            # 这里使用平均池化所有token的嵌入
+                            embedding = outputs.last_hidden_state.mean(dim=1).squeeze()
+                            
+                            # 转换为numpy数组
+                            embedding_np = embedding.numpy()
+                            embeddings.append(embedding_np)
+                        
+                        # 每10篇文献记录一次进度
+                        if (i + 1) % 10 == 0:
+                            logger.info(f"已处理 {i + 1}/{len(papers)} 篇文献")
+                            
+                    except Exception as e:
+                        logger.warning(f"处理文献 {paper.id} 失败: {e}，使用简化嵌入")
+                        # 回退到简化嵌入
+                        fallback_embedding = self._generate_single_simplified_embedding(paper)
+                        embeddings.append(fallback_embedding)
+                
+                logger.info(f"SPECTER2嵌入生成完成，共 {len(embeddings)} 个嵌入")
+                
+                # 转换为numpy数组
+                embeddings_array = np.array(embeddings)
+                logger.info(f"嵌入数组形状: {embeddings_array.shape}")
+                
+                return embeddings_array
+                
+            except Exception as e:
+                logger.error(f"SPECTER2模型加载或推理失败: {e}")
+                return None
+                
+        except Exception as e:
+            logger.error(f"本地SPECTER2模型处理失败: {e}")
+            return None
+
+    async def _get_specter2_embeddings_from_api(self, papers: List[LiteraturePaper]) -> Optional[np.ndarray]:
+        """
+        尝试从OpenAlex API或其他服务获取嵌入信息
+        """
+        try:
+            logger.info("尝试从API获取嵌入信息")
+            
+            # 这里可以实现从外部API获取嵌入的逻辑
+            # 例如，某些服务可能提供预计算的嵌入向量
+            
+            # 当前实现为回退方案
+            return None
+            
+        except Exception as e:
+            logger.error(f"从API获取嵌入失败: {e}")
+            return None
+
+    def _generate_simplified_embeddings(self, papers: List[LiteraturePaper]) -> np.ndarray:
+        """
+        基于文献元数据生成简化嵌入向量（回退方案）
+        
+        使用文献的多种特征构建特征向量：
+        - 标题文本特征（基于TF-IDF）
+        - 作者信息
+        - 期刊信息
+        - 年份信息
+        - 引用信息
+        - 关键词信息
+        """
+        try:
+            logger.info("生成简化嵌入向量")
+            
+            embeddings = []
+            
+            for paper in papers:
+                # 构建多维度特征向量
+                features = []
+                
+                # 1. 标题文本特征（简化版TF-IDF）
+                title_features = self._extract_title_features(paper.title)
+                features.extend(title_features)
+                
+                # 2. 作者特征
+                author_features = self._extract_author_features(paper.authors)
+                features.extend(author_features)
+                
+                # 3. 期刊特征
+                journal_features = self._extract_journal_features(paper.journal)
+                features.extend(journal_features)
+                
+                # 4. 年份特征（标准化）
+                year_feature = (paper.publication_year - 1980) / 50.0  # 标准化到0-1范围
+                features.append(year_feature)
+                
+                # 5. 引用特征（对数缩放）
+                citation_feature = np.log10(max(1, paper.citation_count)) / 4.0  # 标准化
+                features.append(min(citation_feature, 1.0))
+                
+                # 6. 开放获取特征
+                oa_feature = 1.0 if paper.open_access else 0.0
+                features.append(oa_feature)
+                
+                # 7. 关键词特征
+                topic_features = self._extract_topic_features(paper.topics)
+                features.extend(topic_features)
+                
+                embeddings.append(features)
+            
+            embeddings_array = np.array(embeddings)
+            logger.info(f"生成简化嵌入: 形状={embeddings_array.shape}")
+            
+            return embeddings_array
+            
+        except Exception as e:
+            logger.error(f"生成简化嵌入失败: {e}")
+            # 最简回退：使用随机嵌入
+            return np.random.randn(len(papers), 20)
+
+    def _extract_title_features(self, title: str) -> List[float]:
+        """从标题提取文本特征"""
+        try:
+            # 简化的文本特征提取
+            if not title:
+                return [0.0] * 10  # 10维特征
+            
+            # 基础文本统计特征
+            words = title.lower().split()
+            features = [
+                len(words),  # 词数量
+                len(title),  # 字符数量
+                len(set(words)) / max(len(words), 1),  # 词汇多样性
+                sum(1 for word in words if len(word) > 6),  # 长词数量
+                sum(1 for word in words if any(char.isdigit() for char in word)),  # 包含数字的词
+            ]
+            
+            # 填充到10维
+            while len(features) < 10:
+                features.append(0.0)
+            
+            return features[:10]
+            
+        except Exception:
+            return [0.0] * 10
+
+    def _extract_author_features(self, authors: List) -> List[float]:
+        """从作者信息提取特征"""
+        try:
+            if not authors:
+                return [0.0] * 5
+            
+            features = [
+                len(authors),  # 作者数量
+                len(set(author.name.split()[-1] for author in authors)),  # 不同姓氏数量
+                sum(1 for author in authors if len(author.name.split()) > 2),  # 有中间名的作者
+                len([author for author in authors if any(char.isdigit() for char in author.name)]),  # 名字含数字（可能是机构）
+            ]
+            
+            # 填充到5维
+            while len(features) < 5:
+                features.append(0.0)
+            
+            return features[:5]
+            
+        except Exception:
+            return [0.0] * 5
+
+    def _extract_journal_features(self, journal) -> List[float]:
+        """从期刊信息提取特征"""
+        try:
+            if not journal or not journal.name:
+                return [0.0] * 5
+            
+            journal_name = journal.name.lower()
+            features = [
+                len(journal_name),  # 期刊名称长度
+                1.0 if 'nature' in journal_name else 0.0,  # 高影响力期刊指示
+                1.0 if 'science' in journal_name else 0.0,
+                1.0 if 'cell' in journal_name else 0.0,
+                1.0 if 'review' in journal_name else 0.0,  # 综述期刊
+            ]
+            
+            return features
+            
+        except Exception:
+            return [0.0] * 5
+
+    def _extract_topic_features(self, topics: List[str]) -> List[float]:
+        """从关键词提取特征"""
+        try:
+            if not topics:
+                return [0.0] * 5
+            
+            features = [
+                len(topics),  # 关键词数量
+                len(set(topics)),  # 唯一关键词数量
+                sum(1 for topic in topics if len(topic.split()) > 1),  # 多词关键词
+                sum(len(topic) for topic in topics) / max(len(topics), 1),  # 平均关键词长度
+                len([topic for topic in topics if any(char.isdigit() for char in topic)]),  # 含数字的关键词
+            ]
+            
+            return features
+            
+        except Exception:
+            return [0.0] * 5
+
+    def _generate_single_simplified_embedding(self, paper: LiteraturePaper) -> np.ndarray:
+        """
+        为单个文献生成简化嵌入向量（用于SPECTER2失败时的回退）
+        """
+        try:
+            # 使用与 _generate_simplified_embeddings 相同的方法，但只处理一个文献
+            features = []
+            
+            # 1. 标题文本特征（简化版TF-IDF）
+            title_features = self._extract_title_features(paper.title)
+            features.extend(title_features)
+            
+            # 2. 作者特征
+            author_features = self._extract_author_features(paper.authors)
+            features.extend(author_features)
+            
+            # 3. 期刊特征
+            journal_features = self._extract_journal_features(paper.journal)
+            features.extend(journal_features)
+            
+            # 4. 年份特征（标准化）
+            year_feature = (paper.publication_year - 1980) / 50.0  # 标准化到0-1范围
+            features.append(year_feature)
+            
+            # 5. 引用特征（对数缩放）
+            citation_feature = np.log10(max(1, paper.citation_count)) / 4.0  # 标准化
+            features.append(min(citation_feature, 1.0))
+            
+            # 6. 开放获取特征
+            oa_feature = 1.0 if paper.open_access else 0.0
+            features.append(oa_feature)
+            
+            # 7. 关键词特征
+            topic_features = self._extract_topic_features(paper.topics)
+            features.extend(topic_features)
+            
+            return np.array(features)
+            
+        except Exception as e:
+            logger.error(f"生成单个简化嵌入失败: {e}")
+            # 最简回退：返回随机嵌入
+            return np.random.randn(25)  # 与简化嵌入的维度匹配
+
+    def _find_optimal_clusters(self, embeddings: np.ndarray, min_clusters: int, max_clusters: int) -> tuple:
+        """
+        使用轮廓系数找到最优聚类数量
+        
+        Returns:
+            (最优聚类数, 轮廓系数)
+        """
+        try:
+            from sklearn.metrics import silhouette_score
+            from sklearn.cluster import KMeans
+            
+            best_score = -1
+            best_n_clusters = min_clusters
+            
+            # 测试不同的聚类数量
+            for n_clusters in range(min_clusters, max_clusters + 1):
+                try:
+                    kmeans = KMeans(n_clusters=n_clusters, random_state=42, n_init=5)
+                    cluster_labels = kmeans.fit_predict(embeddings)
+                    
+                    # 计算轮廓系数
+                    score = silhouette_score(embeddings, cluster_labels)
+                    
+                    if score > best_score:
+                        best_score = score
+                        best_n_clusters = n_clusters
+                        
+                except Exception as e:
+                    logger.warning(f"测试聚类数量 {n_clusters} 失败: {e}")
+                    continue
+            
+            return best_n_clusters, best_score
+            
+        except Exception as e:
+            logger.error(f"寻找最优聚类数量失败: {e}")
+            return min_clusters, -1
+
+    async def _cluster_papers_traditional(self, papers: List[LiteraturePaper]) -> List[int]:
+        """
+        传统聚类方法 - 基于文献元数据特征
+        """
+        try:
+            logger.info("开始传统聚类分析")
+            
+            n_papers = len(papers)
+            if n_papers <= 2:
+                return [0] * n_papers
+            
+            # 构建特征矩阵
+            features = []
+            for paper in papers:
+                feature_vector = [
+                    paper.publication_year,
+                    paper.citation_count,
+                    len(paper.authors or []),
+                    1 if paper.open_access else 0,
+                    len(paper.topics or []),
+                    len(paper.title.split()),  # 标题词数
+                ]
+                features.append(feature_vector)
+            
+            features_array = np.array(features)
+            
+            # 标准化特征
+            from sklearn.preprocessing import StandardScaler
+            scaler = StandardScaler()
+            features_scaled = scaler.fit_transform(features_array)
+            
+            # 确定聚类数量
+            max_clusters = min(8, max(2, n_papers // 15))
+            min_clusters = max(2, min(3, n_papers // 30))
+            
+            if n_papers >= 10:
+                best_n_clusters, _ = self._find_optimal_clusters(
+                    features_scaled, min_clusters, max_clusters
+                )
+            else:
+                best_n_clusters = min_clusters
+            
+            # 执行K-means聚类
+            from sklearn.cluster import KMeans
+            kmeans = KMeans(n_clusters=best_n_clusters, random_state=42, n_init=10)
+            cluster_labels = kmeans.fit_predict(features_scaled)
+            
+            logger.info(f"传统聚类完成: {best_n_clusters} 个聚类")
+            return cluster_labels.tolist()
+            
+        except Exception as e:
+            logger.error(f"传统聚类失败: {e}，回退到简单聚类")
+            n_clusters = min(5, max(2, len(papers) // 10))
+            return [i % n_clusters for i in range(len(papers))]
     
     def _calculate_weights(self, papers: List[LiteraturePaper]) -> Dict[str, Dict[str, float]]:
         """计算节点权重"""
